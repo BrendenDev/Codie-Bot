@@ -73,12 +73,12 @@ async def remove(ctx):
 # Command with permission gate: requires Member role
 @bot.command()
 @commands.has_role(member_role)
-async def streamer(ctx):
-    await ctx.send("Welcome to the secret command, only for streamers!")
+async def programmer(ctx):
+    await ctx.send("Welcome to the secret command, only for programmers!")
     
-# Error handler for the streamer command
-@streamer.error
-async def streamer_error(ctx, error):
+# Error handler for the programmer command
+@programmer.error
+async def programmer_error(ctx, error):
     if isinstance(error, commands.MissingRole):
         await ctx.send("You don't have permission to do that!")
 
