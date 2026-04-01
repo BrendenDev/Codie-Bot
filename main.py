@@ -127,4 +127,76 @@ async def ping(interaction: discord.Interaction):
     await interaction.response.send_message("Pong!")
 
     
+# Database module Brenden created
+import db
+
+# Slash command: test ping for database connection
+@bot.tree.command(name="dbping", description="Check if the Firestore database is connected")
+async def dbping(interaction: discord.Interaction):
+    try:
+        has_data = db.ping()
+        if has_data:
+            await interaction.response.send_message("Firestore is connected! Found challenges in the database.")
+        else:
+            await interaction.response.send_message("Firestore is connected! No challenges found.")
+    except Exception as e:
+        await interaction.response.send_message(f"Firestore connection failed: {e}")
+
+# Slash command: list all available challenges
+@bot.tree.command(name="challenges", description="List all available coding challenges")
+async def challenges(interaction: discord.Interaction):
+    try:
+        challenge_list = db.get_all_challenges()
+        
+        if challenge_list:
+            lines = [f"• `{c['challengeId']}` — **{c['challengeName']}**" for c in challenge_list]
+            await interaction.response.send_message("**Available Challenges:**\n" + "\n".join(lines))
+        else:
+            await interaction.response.send_message("No challenges available yet.")
+    except Exception as e:
+        await interaction.response.send_message(f"Failed to load challenges: {e}")
+
+# Modal: popup form for submitting code
+class SubmitModal(discord.ui.Modal, title="Submit Code"):
+    code = discord.ui.TextInput(
+        label="Your Code",
+        style=discord.TextStyle.paragraph,
+        placeholder="Paste your code here...",
+        required=True,
+        max_length=4000,
+    )
+
+    def __init__(self, challenge_id):
+        super().__init__()
+        self.challenge_id = challenge_id
+
+    async def on_submit(self, interaction: discord.Interaction):
+        member_name = interaction.user.name
+
+        try:
+            result = db.submit_solution(self.challenge_id, member_name, self.code.value)
+            await interaction.response.send_message(
+                f"**Submission received!**\n"
+                f"**Challenge:** {result['challenge_name']}\n"
+                f"**Member:** {member_name}\n"
+                f"**Attempt:** #{result['attempt_number']}\n"
+            )
+        except ValueError as e:
+            await interaction.response.send_message(str(e))
+        except Exception as e:
+            await interaction.response.send_message(f"Submission failed: {e}")
+
+# Command: submit challenge
+@bot.tree.command(name="submit", description="Submit your code for a challenge")
+@app_commands.describe(challenge_id="The challenge ID (e.g. challenge-001). Use /challenges to see the list.")
+async def submit(interaction: discord.Interaction, challenge_id: str):
+    # Check challenge exists before showing the modal
+    challenge = db.get_challenge(challenge_id)
+    if not challenge:
+        await interaction.response.send_message(f"Challenge `{challenge_id}` not found. Use `/challenges` to see available challenges.")
+        return
+    
+    # Sends a modal to the user, passes a modal object as an argument (definition of the class is above)
+    await interaction.response.send_modal(SubmitModal(challenge_id))
+
 bot.run(token, log_handler=handler, log_level=logging.DEBUG)
