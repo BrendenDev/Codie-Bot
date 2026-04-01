@@ -1,5 +1,6 @@
 import discord
 from discord.ext import commands
+from discord import app_commands
 import logging
 from dotenv import load_dotenv
 import os
@@ -20,11 +21,22 @@ intents.members = True
 # Create the bot instance with command prefix and intents
 bot = commands.Bot(command_prefix="!", intents=intents)
 
+GUILD_ID = 1485589969488580641
+synced = False
+
 member_role = "Member"
 
 # Event: runs once when the bot has connected
 @bot.event
 async def on_ready():
+    global synced
+    if not synced:
+        guild = discord.Object(id=GUILD_ID)
+        bot.tree.copy_global_to(guild=guild)
+        synced_commands = await bot.tree.sync(guild=guild)
+        print(f"Synced {len(synced_commands)} commands to guild {GUILD_ID}")
+        synced = True
+
     print(f"We are ready to go in, {bot.user.name}")
     
 # Event: runs when a new member joins the server
@@ -99,5 +111,20 @@ async def poll(ctx, *, question):
     poll.add_answer(text="Yes")
     poll.add_answer(text="No")
     await ctx.send(poll=poll)
+
+@bot.command()
+async def test(ctx, *args):
+    arguments = ', '.join(args)
+    await ctx.send(f'{len(args)} arguments: {arguments}')
+
+@bot.hybrid_command(name="hybrid", description="A command that works as both a prefix and slash command")
+async def hybrid(ctx):
+    await ctx.send("This command can be used as both a prefix and slash command!")
+
+@bot.tree.command(name="ping", description="Replies with pong!")
+async def ping(interaction: discord.Interaction):
+    # Interaction must be responded to
+    await interaction.response.send_message("Pong!")
+
     
 bot.run(token, log_handler=handler, log_level=logging.DEBUG)
